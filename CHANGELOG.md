@@ -4,6 +4,14 @@ All notable changes to Vectoria. Follows [Keep a Changelog](https://keepachangel
 
 ---
 
+## [0.1.38] — 2026-11-28
+
+### Fixed
+- **Dockerfile ARG VERSION** was pinned to 0.1.36; bumped to 0.1.38 so the Docker image fetches the correct release binary.
+- **VPS persistent storage**: `VECTORIA_VECTOR_BACKEND=edgestore-hnsw` was missing from the VPS docker-compose.yml; storage was falling back to in-memory on every restart.
+
+---
+
 ## [0.1.37] — 2026-11-25
 
 ### Added
