@@ -45,11 +45,15 @@ pub async fn create_tenant(
     if state.tenant_store.exists(&req.name) {
         return (StatusCode::CONFLICT, Json(serde_json::json!({"error": "tenant already exists"}))).into_response();
     }
-    // Create the named index first. If it already exists that's fine — idempotent.
+    // Create the named index. Reject if it already exists — an orphaned index with the same
+    // name would otherwise silently transfer its data to the new tenant (cross-tenant exposure).
     if let Err(e) = state.registry.create(&req.name).await {
-        if !matches!(e, CreateIndexError::AlreadyExists) {
-            return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": format!("failed to create index: {e}")}))).into_response();
-        }
+        let status = if matches!(e, CreateIndexError::AlreadyExists) {
+            StatusCode::CONFLICT
+        } else {
+            StatusCode::INTERNAL_SERVER_ERROR
+        };
+        return (status, Json(serde_json::json!({"error": format!("{e}")}))).into_response();
     }
     match state.tenant_store.create(&req.name) {
         Ok(tenant) => (StatusCode::CREATED, Json(serde_json::json!({
