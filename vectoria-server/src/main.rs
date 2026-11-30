@@ -175,7 +175,7 @@ async fn main() -> Result<()> {
     // Uses a freshly generated key — never the admin key — to keep credentials separate.
     if !tenant_store.exists("default") {
         match tenant_store.create("default") {
-            Ok(t) => tracing::info!("tenant: bootstrapped 'default' tenant (key: {})", t.api_key),
+            Ok(_) => tracing::info!("tenant: bootstrapped 'default' tenant — retrieve key via GET /admin/tenants"),
             Err(e) => tracing::warn!("tenant: failed to bootstrap default tenant: {e}"),
         }
     }
