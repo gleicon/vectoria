@@ -71,8 +71,12 @@ impl TenantStore {
         self.by_name.read().unwrap().contains_key(name)
     }
 
-    /// Bootstrap with an externally-supplied key (e.g. admin key for the "default" tenant).
-    pub fn create_with_key(&self, name: &str, api_key: &str) -> anyhow::Result<TenantInfo> {
+    /// Bootstrap with an externally-supplied key. The key must not be the admin key —
+    /// pass the admin key to `create()` instead to get an isolated tenant credential.
+    pub fn create_with_key(&self, name: &str, api_key: &str, admin_key: &str) -> anyhow::Result<TenantInfo> {
+        if api_key == admin_key {
+            anyhow::bail!("refusing to reuse the admin key as a tenant credential");
+        }
         let tenant = TenantInfo { name: name.to_string(), api_key: api_key.to_string(), created_at: Utc::now() };
         let mut by_key = self.by_key.write().unwrap();
         let mut by_name = self.by_name.write().unwrap();

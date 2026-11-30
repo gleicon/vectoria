@@ -172,9 +172,10 @@ async fn main() -> Result<()> {
     });
 
     // Ensure "default" tenant always exists so the console never sees an empty tenant list.
+    // Uses a freshly generated key — never the admin key — to keep credentials separate.
     if !tenant_store.exists("default") {
-        match tenant_store.create_with_key("default", &api_key) {
-            Ok(_) => tracing::info!("tenant: bootstrapped 'default' tenant"),
+        match tenant_store.create("default") {
+            Ok(t) => tracing::info!("tenant: bootstrapped 'default' tenant (key: {})", t.api_key),
             Err(e) => tracing::warn!("tenant: failed to bootstrap default tenant: {e}"),
         }
     }
