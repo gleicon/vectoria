@@ -4,6 +4,21 @@ All notable changes to Vectoria. Follows [Keep a Changelog](https://keepachangel
 
 ---
 
+## [0.1.39] — 2026-11-30
+
+### Added
+- **Tenant system**: `POST /admin/tenants` creates a tenant + named index + API key. `DELETE /admin/tenants/{name}` cascades to delete the index. `POST /admin/tenants/{name}/rotate-key` issues a new key. `GET /admin/tenants/{name}/indexes` lists tenant indexes.
+- **Default tenant bootstrap**: on first boot a "default" tenant is created automatically so `GET /admin/tenants` always returns at least one entry.
+- **`TenantStore`**: persistent JSON registry (`tenants.json` alongside the EdgeStore DB) with CRUD and concurrent-safe key rotation.
+- **`Principal` extension**: every authenticated request carries `Principal::Admin` or `Principal::Tenant(name)`; admin-only routes enforce this via `require_admin` middleware.
+
+### Fixed
+- Tenant API key is never the admin key (bootstrap uses a fresh generated key).
+- `POST /admin/tenants` returns 409 when a named index already exists, preventing silent cross-tenant data exposure.
+- Tenant API key not logged on bootstrap — retrieve via `GET /admin/tenants` or `tenants.json`.
+
+---
+
 ## [0.1.38] — 2026-11-28
 
 ### Fixed
