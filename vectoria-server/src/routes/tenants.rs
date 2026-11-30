@@ -5,7 +5,7 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
-use crate::state::AppState;
+use crate::{index_registry::CreateIndexError, state::AppState};
 
 #[derive(Deserialize)]
 pub struct CreateTenantRequest {
@@ -34,8 +34,7 @@ pub async fn list_tenants(State(state): State<AppState>) -> impl IntoResponse {
     Json(serde_json::json!({"tenants": tenants}))
 }
 
-/// POST /admin/tenants — create a tenant and return the API key.
-/// No index is auto-created; the tenant creates indexes via POST /indexes/{name}.
+/// POST /admin/tenants — create a tenant, auto-create their named index, and return the API key.
 pub async fn create_tenant(
     State(state): State<AppState>,
     Json(req): Json<CreateTenantRequest>,
@@ -46,13 +45,23 @@ pub async fn create_tenant(
     if state.tenant_store.exists(&req.name) {
         return (StatusCode::CONFLICT, Json(serde_json::json!({"error": "tenant already exists"}))).into_response();
     }
+    // Create the named index first. If it already exists that's fine — idempotent.
+    if let Err(e) = state.registry.create(&req.name).await {
+        if !matches!(e, CreateIndexError::AlreadyExists) {
+            return (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": format!("failed to create index: {e}")}))).into_response();
+        }
+    }
     match state.tenant_store.create(&req.name) {
         Ok(tenant) => (StatusCode::CREATED, Json(serde_json::json!({
             "name": tenant.name,
             "api_key": tenant.api_key,
             "created_at": tenant.created_at,
         }))).into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": e.to_string()}))).into_response(),
+        Err(e) => {
+            // Roll back the index creation on tenant store failure.
+            let _ = state.registry.delete(&req.name);
+            (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({"error": e.to_string()}))).into_response()
+        }
     }
 }
 

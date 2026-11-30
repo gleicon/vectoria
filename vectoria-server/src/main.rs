@@ -171,6 +171,14 @@ async fn main() -> Result<()> {
         Err(e) => { tracing::warn!("tenant store failed to load, starting empty: {e}"); tenants::TenantStore::empty() }
     });
 
+    // Ensure "default" tenant always exists so the console never sees an empty tenant list.
+    if !tenant_store.exists("default") {
+        match tenant_store.create_with_key("default", &api_key) {
+            Ok(_) => tracing::info!("tenant: bootstrapped 'default' tenant"),
+            Err(e) => tracing::warn!("tenant: failed to bootstrap default tenant: {e}"),
+        }
+    }
+
     let mut registry = IndexRegistry::new(
         Arc::clone(&engine),
         Arc::clone(&embedding),

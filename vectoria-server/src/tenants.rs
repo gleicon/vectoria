@@ -71,6 +71,26 @@ impl TenantStore {
         self.by_name.read().unwrap().contains_key(name)
     }
 
+    /// Bootstrap with an externally-supplied key (e.g. admin key for the "default" tenant).
+    pub fn create_with_key(&self, name: &str, api_key: &str) -> anyhow::Result<TenantInfo> {
+        let tenant = TenantInfo { name: name.to_string(), api_key: api_key.to_string(), created_at: Utc::now() };
+        let mut by_key = self.by_key.write().unwrap();
+        let mut by_name = self.by_name.write().unwrap();
+        if by_name.contains_key(name) { anyhow::bail!("tenant already exists"); }
+        by_key.insert(api_key.to_string(), tenant.clone());
+        by_name.insert(name.to_string(), api_key.to_string());
+        drop(by_key);
+        drop(by_name);
+        if let Err(e) = self.save() {
+            let mut by_key = self.by_key.write().unwrap();
+            let mut by_name = self.by_name.write().unwrap();
+            by_key.remove(api_key);
+            by_name.remove(name);
+            return Err(e);
+        }
+        Ok(tenant)
+    }
+
     pub fn create(&self, name: &str) -> anyhow::Result<TenantInfo> {
         let api_key = generate_api_key();
         let tenant = TenantInfo { name: name.to_string(), api_key: api_key.clone(), created_at: Utc::now() };
